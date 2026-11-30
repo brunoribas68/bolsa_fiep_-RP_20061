@@ -19,6 +19,7 @@ export default function Coletas() {
         <Table size="small">
           <TableHead><TableRow><TableCell>Coleta</TableCell><TableCell>Empresa</TableCell><TableCell>Data</TableCell>
             <TableCell align="right">Branco</TableCell><TableCell align="right">RNA</TableCell>
+            <TableCell align="right">Amostras</TableCell><TableCell>Tinta</TableCell>
             <TableCell align="right">Avisos</TableCell><TableCell>Enviada por</TableCell></TableRow></TableHead>
           <TableBody>
             {dados?.map(c => (
@@ -27,11 +28,12 @@ export default function Coletas() {
                 <TableCell>{c.empresa || "—"}</TableCell>
                 <TableCell>{data(c.data_coleta || c.criado_em)}</TableCell>
                 <TableCell align="right">{c.n_branco}</TableCell><TableCell align="right">{c.n_rna}</TableCell>
+                <TableCell align="right">{c.n_amostra}</TableCell><TableCell>{c.tinta || "—"}</TableCell>
                 <TableCell align="right" sx={{ color: c.avisos.length ? "warning.main" : "text.secondary" }}>{c.avisos.length}</TableCell>
                 <TableCell>{c.criado_por || <Typography variant="body2" color="text.secondary">linha de comando</Typography>}</TableCell>
               </TableRow>
             ))}
-            {dados && !dados.length && <TableRow><TableCell colSpan={7} align="center" sx={{ py: 4, color: "text.secondary" }}>Nenhuma coleta ainda.</TableCell></TableRow>}
+            {dados && !dados.length && <TableRow><TableCell colSpan={9} align="center" sx={{ py: 4, color: "text.secondary" }}>Nenhuma coleta ainda.</TableCell></TableRow>}
           </TableBody>
         </Table>
       </Box></Card>

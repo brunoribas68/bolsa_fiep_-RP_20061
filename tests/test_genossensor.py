@@ -101,6 +101,7 @@ def test_ensaios_csv_corrige_e_opcoes_preenchem(tmp_path, nox_sintetico):
 
 def test_banco_recusa_branco_com_concentracao(tmp_path):
     from sqlalchemy.exc import IntegrityError
+
     from fiep.orm import Ensaio
     s = db.conectar(tmp_path / "g.db")
     s.add(Ensaio(eletrodo_id="E1", tipo="branco", concentracao=5.0, potential_v=[], current_ua=[], sha256="x"))
@@ -113,3 +114,35 @@ def test_calibracao_e_limite_de_deteccao(pasta_rna, tmp_path):
     g.importar(s, pasta_rna)
     cal = g.calibracao(g.tabela(s))
     assert cal["n"] == 12 and cal["inclinacao_pct_por_decada"] > 0 and cal["lod_ng_ml"] is not None
+
+
+def test_amostras_de_campo_entram_sem_rotulo_e_ficam_fora_do_treino(tmp_path, pasta_rna):
+    """Coleta de campo: todo arquivo vira amostra (nome e pasta não decidem), com a tinta na coleta."""
+    from fiep import modelagem
+    rng = np.random.default_rng(3)
+    campo = tmp_path / "campo"
+    escrever_nox(campo / "DPV FF 2,5 mM SPCE Tratado.nox", "DPV SPCE qualquer coisa", *curva(rng, True, 5.0))
+    escrever_nox(campo / "contaminado" / "dpv-branco-E7.nox", "DPV SPCE H2SO4 Oligo 4N Branco", *curva(rng, False))
+    s = db.conectar(tmp_path / "f.db")
+    g.importar(s, pasta_rna)
+    r = g.importar(s, campo, amostras=True, tinta="Tinta nova (lote 2)")
+    assert r["gravados"] == 2 and r["nao_gravados"] == 0
+    df = g.tabela(s)
+    am = df[df["tipo"] == "amostra"].set_index("arquivo")
+    assert set(am.index) == {"DPV FF 2,5 mM SPCE Tratado.nox", "dpv-branco-E7.nox"}
+    assert am.loc["DPV FF 2,5 mM SPCE Tratado.nox", "eletrodo_id"] == "DPV FF 2,5 mM SPCE Tratado"   # sem -Ej
+    assert am.loc["dpv-branco-E7.nox", "eletrodo_id"] == "E7"
+    assert (am["concentracao"] == 0).all() and am["branco_id"].isna().all()
+    assert (am["tinta"] == "Tinta nova (lote 2)").all() and df[df["tipo"] != "amostra"]["tinta"].isna().all()
+    # o treino só usa branco e RNA
+    p = modelagem.treinar(g.tabela(s, incluir_curvas=True), algoritmos=["log_reg"], variantes=["pico"])
+    assert p["cartao"]["dados"]["n_ensaios"] == len(df) - 2
+    # previsão das amostras gravada e mostrada na tabela
+    from sqlalchemy import select
+
+    from fiep.orm import Ensaio
+    ens = list(s.scalars(select(Ensaio).where(Ensaio.tipo == "amostra")))
+    assert modelagem.prever_ensaios(s, p, ens) == 2
+    am = g.tabela(s).query("tipo == 'amostra'")
+    assert am["previsao"].notna().all() and am["prob_contaminado"].between(0, 1).all()
+    assert g.tabela(s).query("tipo != 'amostra'")["previsao"].isna().all()

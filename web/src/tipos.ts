@@ -10,8 +10,8 @@ export interface Empresa {
   n_coletas: number; n_ensaios: number;
 }
 
-export type Tipo = "branco" | "rna";
-export const NOME_TIPO: Record<Tipo, string> = { branco: "Branco", rna: "RNA" };
+export type Tipo = "branco" | "rna" | "amostra";
+export const NOME_TIPO: Record<Tipo, string> = { branco: "Branco", rna: "RNA", amostra: "Amostra de campo" };
 
 /** Uma linha da base: um voltamograma DPV de branco ou de RNA, com o pico. */
 export interface Ensaio {
@@ -20,6 +20,8 @@ export interface Ensaio {
   e_pico_v: number | null; i_pico_ua: number | null; altura_ua: number | null; branco_id: number | null;
   queda_pct: number | null; abaixo_do_branco: boolean | null; qc_flag: "PASS" | "FAIL" | null;
   medido_em: string | null; observacoes: string | null;
+  /** tinta/lote da coleta; previsão gravada (amostras de campo são previstas ao entrar) */
+  tinta: string | null; previsao: string | null; prob_contaminado: number | null;
 }
 
 export interface EnsaioDetalhe extends Ensaio {
@@ -36,9 +38,11 @@ export interface Calibracao {
 
 export interface Coleta {
   id: number; empresa_id: number | null; empresa: string | null; descricao: string | null; data_coleta: string | null;
-  n_ensaios: number; n_branco: number; n_rna: number; avisos: string[]; origem: string | null;
-  criado_por: string | null; criado_em: string; ensaios?: Ensaio[];
-  importacao?: { lidos: number; gravados: number; ja_no_banco: number; nao_gravados: number; ligados_ao_branco: number; avisos: string[] };
+  n_ensaios: number; n_branco: number; n_rna: number; n_amostra: number; tinta: string | null; avisos: string[];
+  origem: string | null; criado_por: string | null; criado_em: string; ensaios?: Ensaio[];
+  importacao?: { lidos: number; gravados: number; ja_no_banco: number; nao_gravados: number; ligados_ao_branco: number;
+                 avisos: string[]; previstas?: number | null };
+  previstas?: number | null;
 }
 
 export const NOME_PAPEL: Record<Papel, string> = { admin: "Administrador", colaborador: "Colaborador", leitor: "Leitor" };

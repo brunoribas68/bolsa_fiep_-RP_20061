@@ -123,7 +123,9 @@ dados/
 ```
 
 Um arquivo na pasta errada (branco em `contaminado/`, RNA em `nao_contaminado/`) **não é gravado**, e
-a importação diz qual foi. Importar de novo não duplica (SHA-256). Um RNA com o pico acima do branco do
+a importação diz qual foi. Amostras de campo (sem resultado) entram com `fiep rna importar --amostras`
+ou pela plataforma, com qualquer nome de arquivo; a tinta dos eletrodos, opcional, vai em `--tinta`.
+Detalhes: [`docs/DICIONARIO_DADOS.md`](docs/DICIONARIO_DADOS.md#amostras-de-campo). Importar de novo não duplica (SHA-256). Um RNA com o pico acima do branco do
 eletrodo gera aviso (o contrário do esperado para o sensor).
 
 **Nada de `dados/`, `modelos/` nem `.nox` vai para o Git — o repositório é público.**
@@ -213,9 +215,9 @@ Detalhes: [`docs/PLATAFORMA.md`](docs/PLATAFORMA.md).
 |---|---|
 | Login | e-mail e senha (o admin cria as contas) |
 | Painel | brancos, RNA e eletrodos na base, modelo em uso, coletas recentes, ensaios por concentração |
-| Coletas | cada envio, quem enviou e quando, com os avisos |
-| Nova coleta | empresa, descrição, data, elemento de captura e bactéria; arraste os `.nox` ou a pasta com `contaminado/` e `nao_contaminado/`; **antes de enviar mostra como cada arquivo será lido** (branco/RNA, concentração, eletrodo) e quais não vão entrar |
-| Ensaios | a base inteira, com filtros (empresa, tipo, eletrodo), a queda do pico e a calibração; clique numa linha para ver a curva junto do branco do eletrodo e editar tipo, concentração, eletrodo, elemento, bactéria e QC; CSV |
+| Coletas | cada envio, quem enviou e quando, a tinta e os avisos; numa coleta de campo, **Prever amostras** |
+| Nova coleta | **Laboratório** (branco e RNA) ou **Amostras de campo** (sem resultado: entram com a previsão do modelo e ficam fora do treino até alguém confirmar branco ou RNA); empresa, descrição, data, elemento de captura, bactéria e tinta (opcional); arraste os `.nox` ou a pasta com `contaminado/` e `nao_contaminado/`; **antes de enviar mostra como cada arquivo será lido** (branco/RNA, concentração, eletrodo) e quais não vão entrar |
+| Ensaios | a base inteira, com filtros (empresa, tipo, eletrodo), a queda do pico, a previsão das amostras de campo e a calibração; clique numa linha para ver a curva junto do branco do eletrodo e editar tipo (é aqui que uma amostra de campo é confirmada como branco ou RNA), concentração, eletrodo, elemento, bactéria e QC; CSV |
 | Gráficos | **linha**: média ± desvio das curvas de cada concentração (ou todas as curvas, ou um eletrodo); **dispersão**: qualquer par entre log₁₀ concentração, queda do pico, altura, corrente, potencial, base, largura e área, com reta e correlação; PNG e CSV |
 | Modelos | o modelo em uso (acurácia balanceada, sensibilidade, especificidade, AUC, no teste ou na validação cruzada), a comparação de todas as combinações, a matriz de confusão no teste, o histórico (admin escolhe qual usar) e os treinos; botão **Treinar modelos** escolhe algoritmos, representações e empresas. Nomes legíveis, com explicação ao passar o mouse |
 | Previsão | classifica `.nox` sem gravar na base (ou registra no histórico de previsões), mostra a curva e o pico; converte `.nox` para Excel |

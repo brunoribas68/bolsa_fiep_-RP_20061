@@ -17,7 +17,8 @@ Gerado por `fiep docs` a partir da ajuda dos comandos — não edite à mão. Se
 
 ```
 uso: fiep rna [-h] [--entrada ENTRADA] [--db DB] [--empresa EMPRESA] [--elemento ELEMENTO]
-                [--eletrodo ELETRODO] [--bacteria BACTERIA] [--algoritmos ALG [ALG ...]]
+                [--eletrodo ELETRODO] [--bacteria BACTERIA] [--amostras] [--tinta TINTA]
+                [--algoritmos ALG [ALG ...]]
                 [--representacoes {curva,forma,derivada,base_vales,base_als,pico} [{curva,forma,derivada,base_vales,base_als,pico} ...]]
                 [--seed SEED] [--rapido] [--sem-ativar] [--modelos MODELOS] [--id ID] [--salvar]
                 [--saida SAIDA]
@@ -28,7 +29,9 @@ Ações:
   importar  lê os .nox DPV de --entrada: do nome do arquivo (dpv-branco-E1, dpv-RNA-0,1-E1) tira o tipo,
             a concentração (ng/mL) e o eletrodo; do procedimento do NOVA, o elemento de captura. Mede o
             pico e liga cada RNA ao branco do mesmo eletrodo. Arquivo na pasta errada, de outra etapa
-            (bare, tratado...) ou sem eletrodo não é gravado. Correções: ensaios.csv na pasta
+            (bare, tratado...) ou sem eletrodo não é gravado. Correções: ensaios.csv na pasta.
+            --amostras: coleta de campo, sem resultado; tudo entra como amostra (fora do treino)
+            e é previsto com o modelo em uso. Para treinar com ela, confirme branco/RNA na plataforma
   tabela    mostra a base (pico, queda em relação ao branco, calibração); --saida base.xlsx/.csv salva
   treinar   compara 6 representações da curva x 15 algoritmos (validação por eletrodo), mede o melhor
             no teste (se houver eletrodos suficientes) e o registra como modelo em uso
@@ -48,6 +51,8 @@ opções:
   --elemento ELEMENTO             importar: elemento de captura de quem não tiver no procedimento
   --eletrodo ELETRODO             importar: ID do eletrodo de quem não tiver E1, E2.. no nome
   --bacteria BACTERIA             importar: bactéria de origem do RNA (ex.: E. coli)
+  --amostras                      importar: amostras de campo, sem resultado conhecido
+  --tinta TINTA                   importar: tinta/lote dos eletrodos (opcional)
   --algoritmos ALG [ALG ...]      treinar: só estes algoritmos (padrão: os 15; lista em fiep modelos catalogo)
   --representacoes {curva,forma,derivada,base_vales,base_als,pico} [{curva,forma,derivada,base_vales,base_als,pico} ...]
                                   treinar: só estas representações da curva (padrão: todas)

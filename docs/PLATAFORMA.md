@@ -30,10 +30,15 @@ Não há cadastro aberto: o admin cria as contas (página **Usuários** ou `fiep
 
 - **Painel**: quantos brancos, RNA e eletrodos há na base, o modelo em uso (ou quantos ensaios faltam
   para treinar), coletas recentes e ensaios por concentração.
-- **Coletas**: cada envio, com quem enviou, quantos brancos e RNA e os avisos. A coleta abre com os
-  ensaios dela e os avisos (arquivos que não entraram, RNA acima do branco, RNA sem branco do eletrodo).
-- **Nova coleta**: empresa, descrição, data, elemento de captura (se o procedimento do NOVA não disser)
-  e bactéria; arraste os `.nox` ou a pasta com `contaminado/` e `nao_contaminado/`. **Antes de enviar**,
+- **Coletas**: cada envio, com quem enviou, quantos brancos, RNA e amostras de campo, a tinta e os
+  avisos. A coleta abre com os ensaios dela e os avisos (arquivos que não entraram, RNA acima do branco,
+  RNA sem branco do eletrodo); numa coleta de campo, o botão **Prever amostras** prevê de novo as
+  amostras com o modelo em uso (ex.: depois de treinar).
+- **Nova coleta**: primeiro, o que está sendo enviado: **Laboratório** (branco e RNA, dados de treino) ou
+  **Amostras de campo** (sem resultado; entram como `amostra`, já com a previsão do modelo em uso, e ficam
+  fora do treino até alguém confirmar branco ou RNA na tela Ensaios). Depois empresa, descrição, data,
+  elemento de captura (se o procedimento do NOVA não disser), bactéria e a tinta dos eletrodos
+  (opcional); arraste os `.nox` ou a pasta com `contaminado/` e `nao_contaminado/`. **Antes de enviar**,
   a tela mostra como cada arquivo será lido (branco ou RNA, concentração, eletrodo) e avisa os que não vão
   entrar (pasta errada, outra etapa, nome fora do padrão). Os `.nox` ficam guardados em `dados/recebidos/`.
 - **Ensaios**: a base inteira, com filtros por empresa, tipo e eletrodo; contagens de brancos e RNA

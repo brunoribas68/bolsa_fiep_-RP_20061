@@ -3,7 +3,7 @@ import {
   Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Skeleton, Stack, Table, TableBody, TableCell,
   TableHead, TableRow, TableSortLabel, TextField, Tooltip, Typography, useTheme,
 } from "@mui/material";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { corEnsaio, data, num } from "../formato";
@@ -16,10 +16,20 @@ import GraficoCurvas from "./GraficoCurvas";
 
 type Coluna = "arquivo" | "eletrodo_id" | "tipo" | "e_pico_v" | "altura_ua" | "queda_pct";
 
+/** Previsão gravada de uma amostra de campo (resultado do modelo e a probabilidade de contaminado). */
+function Previsao({ e }: { e: Ensaio }) {
+  if (!e.previsao) return <Typography variant="body2" color="text.secondary">sem previsão</Typography>;
+  const cor = e.previsao === "CONTAMINADO" ? "error.main" : e.previsao === "NÃO CONTAMINADO" ? "success.main" : "warning.main";
+  return <Typography variant="body2" sx={{ color: cor, fontWeight: 550, whiteSpace: "nowrap" }}>
+    {e.previsao}{e.prob_contaminado !== null ? ` (${num(100 * e.prob_contaminado, 0)}%)` : ""}</Typography>;
+}
+
 /** Tabela da base (uma linha por voltamograma); clique abre a curva e a edição. */
 export default function TabelaEnsaios({ itens, aoMudar }: { itens: Ensaio[]; aoMudar: () => void }) {
   const [ordem, setOrdem] = useState<{ col: Coluna; asc: boolean }>({ col: "eletrodo_id", asc: true });
   const [aberto, setAberto] = useState<number | null>(null);
+  // previsão gravada: amostras de campo (e as que já foram confirmadas, para comparar com o laboratório)
+  const temAmostra = itens.some(e => e.tipo === "amostra" || e.previsao);
   const ordenados = useMemo(() => [...itens].sort((a, b) => {
     const chave = (e: Ensaio) => ordem.col === "tipo" ? (e.tipo === "branco" ? -1 : e.concentracao) : e[ordem.col];
     const [x, y] = [chave(a), chave(b)];
@@ -39,6 +49,9 @@ export default function TabelaEnsaios({ itens, aoMudar }: { itens: Ensaio[]; aoM
         <Table size="small">
           <TableHead><TableRow>
             {cab("arquivo", "Arquivo")}{cab("eletrodo_id", "Eletrodo")}{cab("tipo", "Tipo")}
+            {temAmostra && <TableCell>
+              <Tooltip title="Previsão do modelo para as amostras de campo (probabilidade de estar contaminada). Continua aparecendo depois que o laboratório confirma o resultado, para comparar."><span>Previsão</span></Tooltip>
+            </TableCell>}
             <TableCell>Elemento</TableCell>
             {cab("e_pico_v", "E pico (V)", true)}{cab("altura_ua", "Altura (µA)", true)}
             <TableCell align="right" sortDirection={ordem.col === "queda_pct" ? (ordem.asc ? "asc" : "desc") : false}>
@@ -54,8 +67,9 @@ export default function TabelaEnsaios({ itens, aoMudar }: { itens: Ensaio[]; aoM
             {ordenados.map(e => (
               <TableRow key={e.id} hover onClick={() => setAberto(e.id)} sx={{ cursor: "pointer" }}>
                 <TableCell sx={{ ...mono, whiteSpace: "nowrap" }}>{e.arquivo}</TableCell>
-                <TableCell>{e.eletrodo_id}</TableCell>
+                <TableCell sx={{ whiteSpace: "nowrap" }}>{e.eletrodo_id}</TableCell>
                 <TableCell><ChipTipo tipo={e.tipo} conc={e.concentracao} /></TableCell>
+                {temAmostra && <TableCell>{(e.tipo === "amostra" || e.previsao) && <Previsao e={e} />}</TableCell>}
                 <TableCell sx={{ whiteSpace: "nowrap" }}>{e.elemento_captura || "—"}</TableCell>
                 <TableCell align="right" sx={mono}>{num(e.e_pico_v, 3)}</TableCell>
                 <TableCell align="right" sx={mono}>{num(e.altura_ua, 2)}</TableCell>
@@ -71,7 +85,7 @@ export default function TabelaEnsaios({ itens, aoMudar }: { itens: Ensaio[]; aoM
                 <TableCell><SeloQC v={e.qc_flag} /></TableCell>
               </TableRow>
             ))}
-            {!itens.length && <TableRow><TableCell colSpan={8} align="center" sx={{ py: 4, color: "text.secondary" }}>
+            {!itens.length && <TableRow><TableCell colSpan={temAmostra ? 9 : 8} align="center" sx={{ py: 4, color: "text.secondary" }}>
               Nenhum ensaio ainda.</TableCell></TableRow>}
           </TableBody>
         </Table>
@@ -137,17 +151,23 @@ function EnsaioDialogo({ id, aoFechar, aoMudar }: { id: number; aoFechar: () => 
                  ["I pico", `${num(e.i_pico_ua, 2)} µA`], ["Base", `${num(e.i_base_ua, 2)} µA`],
                  ["Altura", `${num(e.altura_ua, 2)} µA`], ["Largura", `${num(e.largura_v, 3)} V`],
                  ["Queda vs branco", e.tipo === "rna" && e.queda_pct !== null ? `${num(e.queda_pct, 1)}%` : "—"],
-                 ["Elemento de captura", e.elemento_captura || "—"], ["Bactéria", e.bacteria || "—"]] as const).map(([r, v]) => (
+                 ["Elemento de captura", e.elemento_captura || "—"], ["Bactéria", e.bacteria || "—"],
+                 ["Tinta", e.tinta || "—"],
+                 ...(e.tipo === "amostra" || e.previsao ? [["Previsão do modelo", <Previsao key="p" e={e} />]] : [])] as [string, ReactNode][]).map(([r, v]) => (
                 <Box key={r}><Typography variant="caption" color="text.secondary">{r}</Typography>
                   <Typography variant="body2" component="div">{v}</Typography></Box>))}
             </Stack>
             {!e.branco && e.tipo === "rna" && <Typography variant="body2" color="warning.main">
               Sem branco do eletrodo {e.eletrodo_id} com o mesmo elemento de captura: não dá para calcular a queda do pico.</Typography>}
+            {e.tipo === "amostra" && !editando && <Typography variant="body2" color="info.main">
+              Amostra de campo: fica fora do treino. Quando o laboratório confirmar o resultado, clique em Editar e troque o
+              tipo para Branco ou RNA (com a concentração).</Typography>}
             {e.observacoes && !editando && <Typography variant="body2" color="text.secondary">Observações: {e.observacoes}</Typography>}
             {editando && (
               <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: "repeat(auto-fit, minmax(min(180px, 100%), 1fr))" }}>
                 {campo("tipo", "Tipo", { select: true, children: [<MenuItem key="b" value="branco">Branco (não contaminado)</MenuItem>,
-                                                                   <MenuItem key="r" value="rna">RNA (contaminado)</MenuItem>] })}
+                                                                   <MenuItem key="r" value="rna">RNA (contaminado)</MenuItem>,
+                                                                   <MenuItem key="a" value="amostra">Amostra de campo (sem resultado)</MenuItem>] })}
                 {form!.tipo === "rna" && campo("concentracao", "Concentração (ng/mL)", { inputProps: { inputMode: "decimal" } })}
                 {campo("eletrodo_id", "Eletrodo")}
                 {campo("elemento_captura", "Elemento de captura")}

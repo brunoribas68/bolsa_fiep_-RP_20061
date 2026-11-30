@@ -28,8 +28,8 @@ Tabela `ensaios`: uma linha por arquivo `.nox` (um voltamograma). Ligadas a ela:
 
 | Campo | Tipo | Obrigatório | Descrição | De onde vem |
 |---|---|---|---|---|
-| `tipo` | texto | **sim** | `branco` (não contaminado) ou `rna` (contaminado) | nome do arquivo; se fora do padrão, procedimento do NOVA (`Branco` ou `RNA <conc> ng-mL`) |
-| `concentracao` | número | **sim** | concentração do RNA em ng/mL; **0** no branco (o banco recusa outro valor) | nome do arquivo (`dpv-RNA-0,1-E1`); se sem vírgula ou ausente, o procedimento (`0,5 ng-mL`, `500 pg/mL`…; pg, fg e µg são convertidos) |
+| `tipo` | texto | **sim** | `branco` (não contaminado), `rna` (contaminado) ou `amostra` (coleta de campo, sem resultado: **fica fora do treino** até alguém trocar para branco ou RNA) | nome do arquivo; se fora do padrão, procedimento do NOVA (`Branco` ou `RNA <conc> ng-mL`); `amostra` quando enviada como amostras de campo |
+| `concentracao` | número | **sim** | concentração do RNA em ng/mL; **0** no branco e na amostra (o banco recusa outro valor) | nome do arquivo (`dpv-RNA-0,1-E1`); se sem vírgula ou ausente, o procedimento (`0,5 ng-mL`, `500 pg/mL`…; pg, fg e µg são convertidos) |
 | `elemento_captura` | texto | não | sonda imobilizada (o "tipo do branco"), ex.: `Oligo 4N` | procedimento, `--elemento` ou `ensaios.csv` |
 | `bacteria` | texto | não | bactéria de origem do RNA, ex.: `E. coli` | `--bacteria`, a tela Nova coleta ou `ensaios.csv` |
 | `branco_id` | inteiro | não | o branco de referência deste RNA (`ensaios.id`) | automático: branco do mesmo eletrodo, elemento de captura e empresa, o mais recente antes da medição |
@@ -75,6 +75,17 @@ O pico é o máximo local de maior proeminência nos 90 % centrais da faixa de p
 | `altura_branco_ua` | `altura_ua` do branco ligado (`branco_id`) |
 | `queda_pct` | `100 × (altura_branco − altura) / altura_branco` — queda do pico em relação ao branco |
 | `abaixo_do_branco` | RNA com `altura_ua < altura_branco_ua` (regra do sensor); `False` gera aviso |
+| `tinta` | tinta/lote dos eletrodos, informada na coleta (`coletas.tinta`, opcional) |
+| `previsao`, `prob_contaminado` | última previsão gravada para o mesmo arquivo (tabela `predicoes`, pelo SHA-256): as amostras de campo são previstas ao entrar, ou pelo botão **Prever amostras** da coleta |
+
+## Amostras de campo
+
+Coletas feitas nas empresas, sem resultado conhecido: na tela Nova coleta, **Amostras de campo** (ou
+`fiep rna importar --amostras`). Todo arquivo vira `amostra`, com qualquer nome (o eletrodo vem do `-Ej`,
+se houver; senão, o próprio nome do arquivo identifica a amostra), e é previsto com o modelo em uso. As
+amostras **não entram no treino, nos gráficos nem na calibração**. Quando o laboratório confirmar o
+resultado, troque o tipo da amostra para branco ou RNA (com a concentração) na tela Ensaios: a partir daí
+ela vale como dado de treino, e a previsão gravada continua visível para comparar com o resultado.
 
 ## Padrão de nome dos arquivos
 

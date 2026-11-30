@@ -12,7 +12,7 @@ MAX_BYTES = 50 * 1024 * 1024
 
 
 def nome_seguro(nome: str) -> str:
-    nome = re.sub(r"[^\w.\- ]+", "_", nome).strip(" .")
+    nome = re.sub(r"[^\w.,\- ]+", "_", nome).strip(" .")      # vírgula fica: dpv-RNA-0,1-E1
     return nome[:150] or "arquivo"
 
 

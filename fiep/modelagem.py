@@ -371,6 +371,13 @@ def prever_arquivos(pacote: dict, arquivos: list[str | Path]) -> list[dict]:
     return saida
 
 
+def prever_ensaios(s, pacote: dict, ensaios: list, usuario_id: int | None = None) -> int:
+    """Prevê ensaios já gravados (amostras de campo) e guarda em `predicoes`, ligados pelo SHA-256."""
+    res = [{"arquivo": e.arquivo, "sha256": e.sha256, "eletrodo_id": e.eletrodo_id,
+            **prever_curva(pacote, e.potential_v, e.current_ua)} for e in ensaios]
+    return gravar_predicoes(s, res, pacote["cartao"], usuario_id) if res else 0
+
+
 def registrar_modelo(s, c: dict, caminho: str | Path | None = None) -> None:
     """Linha do modelo na tabela `modelos` (idempotente)."""
     from .orm import ModeloML
