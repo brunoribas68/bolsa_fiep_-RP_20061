@@ -17,7 +17,8 @@ def painel(request: Request, s: Session = Depends(sessao), _=Depends(usuario_atu
     def n(q):
         return int(db.sql(s, q).iloc[0, 0] or 0)
     por_concentracao = db.sql(s, """SELECT tipo, concentracao, COUNT(*) AS ensaios, COUNT(DISTINCT eletrodo_id) AS eletrodos
-                                    FROM ensaios GROUP BY tipo, concentracao ORDER BY concentracao""")
+                                    FROM ensaios WHERE tipo != 'amostra' GROUP BY tipo, concentracao
+                                    ORDER BY concentracao""")
     recentes = db.sql(s, """
         SELECT c.id, c.descricao, c.criado_em, c.n_ensaios, e.nome AS empresa, u.nome AS criado_por
         FROM coletas c LEFT JOIN empresas e ON e.id = c.empresa_id LEFT JOIN usuarios u ON u.id = c.criado_por_id
@@ -33,7 +34,8 @@ def painel(request: Request, s: Session = Depends(sessao), _=Depends(usuario_atu
     return {
         "branco": n("SELECT COUNT(*) FROM ensaios WHERE tipo = 'branco'"),
         "rna": n("SELECT COUNT(*) FROM ensaios WHERE tipo = 'rna'"),
-        "eletrodos": n("SELECT COUNT(DISTINCT eletrodo_id) FROM ensaios"),
+        "amostras": n("SELECT COUNT(*) FROM ensaios WHERE tipo = 'amostra'"),
+        "eletrodos": n("SELECT COUNT(DISTINCT eletrodo_id) FROM ensaios WHERE tipo != 'amostra'"),
         "reprovados": n("SELECT COUNT(*) FROM ensaios WHERE qc_flag = 'FAIL'"),
         "empresas": n("SELECT COUNT(*) FROM empresas"),
         "coletas": n("SELECT COUNT(*) FROM coletas"),

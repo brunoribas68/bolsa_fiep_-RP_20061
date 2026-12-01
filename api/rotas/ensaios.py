@@ -16,7 +16,7 @@ r = APIRouter(prefix="/api/ensaios", tags=["ensaios"])
 
 COLUNAS_LISTA = ["id", "arquivo", "empresa_id", "coleta_id", "eletrodo_id", "canal", "elemento_captura", "tipo",
                  "bacteria", "concentracao", "e_pico_v", "i_pico_ua", "altura_ua", "branco_id", "queda_pct",
-                 "abaixo_do_branco", "qc_flag", "medido_em", "observacoes"]
+                 "abaixo_do_branco", "qc_flag", "medido_em", "observacoes", "tinta", "previsao", "prob_contaminado"]
 
 
 class EdicaoEnsaio(BaseModel):
@@ -48,6 +48,9 @@ def detalhe(eid: int, s: Session = Depends(sessao), _=Depends(usuario_atual)):
     branco = s.get(Ensaio, e.branco_id) if e.branco_id else None
     out["queda_pct"] = (100 * (branco.altura_ua - e.altura_ua) / branco.altura_ua
                         if branco and branco.altura_ua and e.altura_ua is not None else None)
+    linha = genossensor.tabela(s, coleta_id=e.coleta_id).set_index("id").loc[eid] if e.coleta_id else None
+    for k in ("tinta", "previsao", "prob_contaminado"):
+        out[k] = limpo(linha[k]) if linha is not None else None
     out["branco"] = ({"id": branco.id, "arquivo": branco.arquivo, "altura_ua": branco.altura_ua,
                       "potential_v": branco.potential_v, "current_ua": branco.current_ua} if branco else None)
     return out
@@ -61,7 +64,7 @@ def editar(eid: int, dados: EdicaoEnsaio, s: Session = Depends(sessao), _=Depend
     mud = dados.model_dump(exclude_unset=True)
     for k, v in mud.items():
         setattr(e, k, (v.strip() or None) if isinstance(v, str) else v)
-    if e.tipo == "branco":
+    if e.tipo != "rna":                      # branco, ou amostra de campo ainda sem resultado
         e.concentracao, e.branco_id = 0.0, None
     elif not e.concentracao:
         raise HTTPException(400, "Um ensaio de RNA precisa da concentração (ng/mL).")

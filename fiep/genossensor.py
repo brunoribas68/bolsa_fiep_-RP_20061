@@ -120,9 +120,9 @@ def ler_arquivo(path: str | Path) -> dict:
 
 def _erro(r: dict) -> str | None:
     r = {k: (None if not isinstance(v, (list, dict)) and _vazio(v) else v) for k, v in r.items()}
-    if r.get("tipo") not in ("branco", "rna"):
+    if r.get("tipo") not in ("branco", "rna", "amostra"):
         etapa = r.get("tipo")
-        return (f"etapa '{etapa}' não entra na base (só branco e RNA)" if etapa
+        return (f"etapa '{etapa}' não entra na base (só branco, RNA e amostra de campo)" if etapa
                 else "não deu para saber se é branco ou RNA (nome do arquivo ou procedimento)")
     if r["tipo"] == "rna" and not r.get("concentracao"):
         return "RNA sem concentração (nome dpv-RNA-<conc>-Ej ou procedimento '… RNA <conc> ng-mL')"
@@ -157,15 +157,21 @@ def conferir_pasta(pasta: str | None, tipo: str | None) -> str | None:
     return None
 
 
-def ler_pasta(pasta: str | Path, padrao: dict | None = None) -> tuple[pd.DataFrame, list[str]]:
+def ler_pasta(pasta: str | Path, padrao: dict | None = None, amostras: bool = False) -> tuple[pd.DataFrame, list[str]]:
     """Todos os .nox da pasta (e subpastas) + `padrao` (valor de um campo para quem não tem) + correções do
-    ensaios.csv. Devolve (linhas, avisos); a coluna `erro` diz por que uma linha não entra."""
+    ensaios.csv. Devolve (linhas, avisos); a coluna `erro` diz por que uma linha não entra.
+
+    `amostras`: coleta de campo, sem resultado conhecido. Todo arquivo vira `amostra` (o nome e as pastas
+    contaminado/nao_contaminado não decidem o tipo); sem -Ej no nome, o eletrodo é o próprio nome do arquivo."""
     pasta = Path(pasta)
     avisos: list[str] = []
     linhas = []
     for a in sorted(p for p in pasta.rglob("*") if p.suffix.lower() == ".nox"):
         try:
-            linhas.append({**ler_arquivo(a), "pasta": pasta_do_arquivo(a, pasta)})
+            r = ler_arquivo(a)
+            if amostras:
+                r.update(tipo="amostra", concentracao=0.0, eletrodo_id=r.get("eletrodo_id") or a.stem[:60])
+            linhas.append({**r, "pasta": None if amostras else pasta_do_arquivo(a, pasta)})
         except Exception as ex:                        # arquivo corrompido não para o lote
             avisos.append(f"{a.name}: não foi possível ler ({ex}) — não gravado")
     df = pd.DataFrame(linhas)
@@ -196,13 +202,15 @@ def ler_pasta(pasta: str | Path, padrao: dict | None = None) -> tuple[pd.DataFra
 # ----------------------------------------------------------------------------- banco
 def importar(s, pasta: str | Path, empresa: str | None = None, empresa_id: int | None = None, coleta=None,
              elemento: str | None = None, eletrodo: str | None = None, bacteria: str | None = None,
-             usuario_id: int | None = None) -> dict:
+             usuario_id: int | None = None, amostras: bool = False, tinta: str | None = None) -> dict:
     """Grava os .nox da pasta em `ensaios` (o mesmo arquivo de novo é ignorado pelo SHA-256) e liga cada
-    RNA ao branco do mesmo eletrodo. `coleta`: a coleta já criada (plataforma); sem ela, cria uma."""
+    RNA ao branco do mesmo eletrodo. `coleta`: a coleta já criada (plataforma); sem ela, cria uma.
+    `amostras`: coleta de campo (ver `ler_pasta`); `tinta`: tinta/lote dos eletrodos, guardada na coleta criada."""
     from sqlalchemy import select
     from .orm import Coleta, Empresa, Ensaio
 
-    df, avisos = ler_pasta(pasta, {"elemento_captura": elemento, "eletrodo_id": eletrodo, "bacteria": bacteria})
+    df, avisos = ler_pasta(pasta, {"elemento_captura": elemento, "eletrodo_id": eletrodo, "bacteria": bacteria},
+                           amostras=amostras)
     ja = set(s.scalars(select(Ensaio.sha256))) if len(df) else set()
     novos = df[~df["sha256"].isin(ja)] if len(df) else df
     ok = novos[novos["erro"].isna()].drop_duplicates("sha256") if len(novos) else novos
@@ -212,8 +220,8 @@ def importar(s, pasta: str | Path, empresa: str | None = None, empresa_id: int |
         s.flush()
         empresa_id = emp.id
     if coleta is None and len(ok):
-        coleta = Coleta(empresa_id=empresa_id, origem=str(pasta), descricao="ensaios do genossensor",
-                        criado_por_id=usuario_id)
+        coleta = Coleta(empresa_id=empresa_id, origem=str(pasta), criado_por_id=usuario_id, tinta=tinta,
+                        descricao="amostras de campo" if amostras else "ensaios do genossensor")
         s.add(coleta)
         s.flush()
     colunas = {c.name for c in Ensaio.__table__.columns} - {"id", "criado_em", "branco_id", "empresa_id", "coleta_id"}
@@ -274,6 +282,14 @@ def tabela(s, incluir_curvas: bool = False, empresa_id: int | None = None, colet
     # o sensor é signal-off: com o RNA, o pico tem de ficar abaixo do branco
     df["abaixo_do_branco"] = np.where((df["tipo"] == "rna") & df["altura_branco_ua"].notna(),
                                       df["altura_ua"] < df["altura_branco_ua"], None)
+    tintas = pd.read_sql_query("SELECT id, tinta FROM coletas", s.connection()).set_index("id")["tinta"]
+    df["tinta"] = df["coleta_id"].map(tintas)
+    # última previsão gravada para o mesmo arquivo (amostras de campo são previstas ao entrar)
+    prev = pd.read_sql_query("SELECT sha256, resultado, prob_contaminado FROM predicoes WHERE sha256 IS NOT NULL "
+                             "ORDER BY previsto_em, id", s.connection()).drop_duplicates("sha256", keep="last")
+    prev = prev.rename(columns={"resultado": "previsao"}).set_index("sha256")
+    df["previsao"] = df["sha256"].map(prev["previsao"])
+    df["prob_contaminado"] = df["sha256"].map(prev["prob_contaminado"])
     if empresa_id is not None:
         df = df[df["empresa_id"] == empresa_id]
     if coleta_id is not None:

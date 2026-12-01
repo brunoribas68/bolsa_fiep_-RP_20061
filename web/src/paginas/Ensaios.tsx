@@ -52,6 +52,7 @@ export default function Ensaios() {
               </TextField>
               <TextField select size="small" label="Tipo" value={tipo} onChange={e => setTipo(e.target.value)} sx={{ minWidth: 120 }} fullWidth={false}>
                 <MenuItem value="">todos</MenuItem><MenuItem value="branco">Branco</MenuItem><MenuItem value="rna">RNA</MenuItem>
+                <MenuItem value="amostra">Amostra de campo</MenuItem>
               </TextField>
               <TextField select size="small" label="Eletrodo" value={eletrodo} onChange={e => setEletrodo(e.target.value)} sx={{ minWidth: 120 }} fullWidth={false}>
                 <MenuItem value="">todos</MenuItem>

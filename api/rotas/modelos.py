@@ -18,6 +18,7 @@ class NovoTreino(BaseModel):
     variantes: list[str] = Field(default_factory=list, description="representações da curva; vazio = todas")
     empresas: list[int] = Field(default_factory=list, description="vazio = todas")
     ativar: bool = False
+    aumento: bool = Field(default=False, description="mistura de curvas da mesma classe no treino (aumento de dados)")
 
 
 @r.get("/catalogo")

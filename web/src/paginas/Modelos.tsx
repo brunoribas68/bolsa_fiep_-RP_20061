@@ -39,6 +39,7 @@ function NovoTreino({ aberto, aoFechar, aoIniciar }: { aberto: boolean; aoFechar
   const [vars, setVars] = useState<string[]>([]);
   const [emps, setEmps] = useState<string[]>([]);
   const [ativar, setAtivar] = useState(false);
+  const [aumento, setAumento] = useState(false);
   useEffect(() => { if (cat) { setAlgs(cat.algoritmos.map(a => a.id)); setVars(cat.variantes.map(v => v.id)); } }, [cat]);
 
   const familias = useMemo(() => {
@@ -52,7 +53,7 @@ function NovoTreino({ aberto, aoFechar, aoIniciar }: { aberto: boolean; aoFechar
 
   async function iniciar() {
     try {
-      await api.post<Treino>("/api/treinos", { algoritmos: algs, variantes: vars, empresas: emps.map(Number), ativar });
+      await api.post<Treino>("/api/treinos", { algoritmos: algs, variantes: vars, empresas: emps.map(Number), ativar, aumento });
       avisar("Treino iniciado."); aoIniciar(); aoFechar();
     } catch (e) { avisar((e as Error).message, "error"); }
   }
@@ -101,6 +102,8 @@ function NovoTreino({ aberto, aoFechar, aoIniciar }: { aberto: boolean; aoFechar
             <Stack>
               {pode("admin") && <FormControlLabel control={<Switch checked={ativar} onChange={e => setAtivar(e.target.checked)} />}
                                                   label="Usar o melhor modelo na plataforma ao terminar" />}
+              <FormControlLabel control={<Switch checked={aumento} onChange={e => setAumento(e.target.checked)} />}
+                                label="Aumento de dados: misturar curvas da mesma classe (só no treino)" />
               <Typography variant="body2" color="text.secondary">
                 Cada combinação é avaliada por validação cruzada que nunca separa um eletrodo entre treino e avaliação. Com 8 ou mais
                 eletrodos, cerca de 25 % deles ficam guardados como teste e o vencedor é medido neles uma única vez.
@@ -309,6 +312,7 @@ export default function Modelos() {
                 {m.metricas_teste
                   ? `Medido no teste: ${m.dados.n_teste} curvas dos eletrodos ${m.dados.eletrodos_teste.join(", ")}, que não participaram de nenhuma escolha. No treino, ${m.validacao}: acurácia balanceada ${num(m.metricas_cv.balanced_accuracy, 3)}.`
                   : `Sem teste independente: o número é o da ${m.validacao}, que tende a ser otimista.`}
+                {m.aumento && ` Treinado com aumento de dados (${m.aumento}).`}
               </Typography>
               {m.avisos.map(a => <Alert key={a} severity="warning" sx={{ mt: 1.5 }}>{a}</Alert>)}
             </CardContent>

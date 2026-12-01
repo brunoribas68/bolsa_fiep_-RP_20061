@@ -8,7 +8,7 @@ import { data, num } from "../formato";
 import { useCarregar } from "../usar";
 
 interface PainelDados {
-  branco: number; rna: number; eletrodos: number; reprovados: number; empresas: number; coletas: number; min_por_classe: number;
+  branco: number; rna: number; amostras: number; eletrodos: number; reprovados: number; empresas: number; coletas: number; min_por_classe: number;
   por_concentracao: { tipo: "branco" | "rna"; concentracao: number; ensaios: number; eletrodos: number }[];
   coletas_recentes: { id: number; descricao: string | null; criado_em: string; n_ensaios: number; empresa: string | null; criado_por: string | null }[];
   modelo: { id: string; algoritmo: string; representacao: string; ab_referencia: number; referencia: string; confiavel: boolean;
@@ -34,6 +34,7 @@ export default function Painel() {
           <Box sx={grade(200)}>
             <Kpi rotulo="Branco" valor={d.branco} sub="não contaminado" />
             <Kpi rotulo="RNA" valor={d.rna} cor="error.main" sub="contaminado" />
+            {d.amostras > 0 && <Kpi rotulo="Amostras de campo" valor={d.amostras} cor="info.main" sub="fora do treino até confirmar" />}
             <Kpi rotulo="Eletrodos" valor={d.eletrodos} sub={`${d.empresas} empresa(s) · ${d.coletas} coleta(s)`} />
             <Kpi rotulo="Reprovados no QC" valor={d.reprovados} cor={d.reprovados ? "warning.main" : undefined}
                  sub={<MuiLink component={Link} to="/ensaios">ver a base</MuiLink>} />

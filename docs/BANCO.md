@@ -17,6 +17,7 @@ Padrão: SQLite em `dados/fiep.db`. Para Postgres: `pip install -e ".[postgres]"
 | Revisão | O que faz |
 |---|---|
 | `r001_esquema_do_genossensor` | todas as tabelas |
+| `r002_amostras_de_campo_e_tinta` | tipo `amostra` nos ensaios (coleta de campo, fora do treino) e `coletas.tinta` |
 
 As migrations da versão anterior (0001–0005, com o case de exemplo) foram substituídas por esta. Um
 banco daquela versão é recusado com a orientação de rodar `fiep db zerar`, que guarda uma cópia em

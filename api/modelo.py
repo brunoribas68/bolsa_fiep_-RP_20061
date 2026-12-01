@@ -23,7 +23,8 @@ class ModeloAtual:
                 self._pacote, self._erro = carregar(self.pasta), None
             except Exception as e:  # noqa: BLE001
                 self._pacote = None
-                self._erro = f"Nenhum modelo treinado ainda: treine em Modelos ou com `fiep rna treinar`. ({e})"
+                self._erro = ("Nenhum modelo treinado ainda: treine em Modelos ou com `fiep rna treinar`."
+                              if "nenhum modelo em uso" in str(e) else f"Não foi possível abrir o modelo em uso: {e}")
             self._marca = marca
         if self._pacote is None:
             raise HTTPException(503, self._erro)

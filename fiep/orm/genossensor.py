@@ -11,8 +11,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from .base import Base, agora
 
-# branco: eletrodo só com o elemento de captura (não contaminado); rna: com o RNA da bactéria (contaminado)
-TIPOS = ("branco", "rna")
+# branco: eletrodo só com o elemento de captura (não contaminado); rna: com o RNA da bactéria (contaminado);
+# amostra: coleta de campo sem resultado conhecido (não entra no treino até alguém confirmar branco ou RNA)
+TIPOS = ("branco", "rna", "amostra")
 QC = ("PASS", "FAIL")
 
 

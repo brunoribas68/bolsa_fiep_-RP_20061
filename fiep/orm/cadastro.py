@@ -31,6 +31,7 @@ class Coleta(Base):
     descricao: Mapped[str | None] = mapped_column(String(300))
     data_coleta: Mapped[dt.date | None]
     origem: Mapped[str | None] = mapped_column(String(300))
+    tinta: Mapped[str | None] = mapped_column(String(120))     # tinta/lote dos eletrodos (opcional)
     n_ensaios: Mapped[int] = mapped_column(default=0)
     avisos: Mapped[list | None]
     criado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))

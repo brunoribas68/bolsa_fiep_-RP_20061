@@ -1,4 +1,4 @@
-"""Gráficos: as curvas de branco e de RNA e as medidas do pico de cada ensaio."""
+"""Gráficos: as curvas de branco e de RNA e as medidas do pico de cada ensaio (amostras de campo ficam de fora)."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends
@@ -19,6 +19,7 @@ PONTOS = ["id", "arquivo", "eletrodo_id", "tipo", "concentracao", "e_pico_v", "i
 def graficos(empresa_id: int | None = None, s: Session = Depends(sessao), _=Depends(usuario_atual)):
     """Curvas (para o gráfico de linha) e uma linha por ensaio (para a dispersão)."""
     df = genossensor.tabela(s, incluir_curvas=True, empresa_id=empresa_id)
+    df = df[df["tipo"] != "amostra"] if len(df) else df
     empresas = db.sql(s, "SELECT e.id, e.nome FROM empresas e WHERE EXISTS "
                          "(SELECT 1 FROM ensaios x WHERE x.empresa_id = e.id) ORDER BY e.nome").to_dict("records")
     if df.empty:

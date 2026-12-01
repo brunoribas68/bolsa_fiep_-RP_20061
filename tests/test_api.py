@@ -165,7 +165,7 @@ def test_treino_pela_plataforma_previsao_e_graficos(plataforma):
     assert len(g["curvas"]) == 48 and len(g["curvas"][0]["e"]) == 179 and len(g["pontos"]) == 48
     cat = plataforma.get("/api/catalogo").json()
     assert {"log_reg", "mlp", "sisso"} <= {a["id"] for a in cat["algoritmos"]}
-    assert {v["id"] for v in cat["variantes"]} == {"curva", "forma", "derivada", "base_vales", "base_als", "pico"}
+    assert {v["id"] for v in cat["variantes"]} == {"curva", "forma", "derivada", "base_vales", "base_als", "janela", "pico"}
     r = plataforma.post("/api/treinos", json={"algoritmos": ["log_reg", "lda"], "variantes": ["curva"],
                                               "ativar": True}, headers=H)
     assert r.status_code == 202
@@ -186,3 +186,71 @@ def test_treino_pela_plataforma_previsao_e_graficos(plataforma):
     assert plataforma.post("/api/treinos", json={"algoritmos": ["inexistente"]}, headers=H).status_code == 400
     entrar(plataforma, "leitor@fiep.org")
     assert plataforma.post("/api/treinos", json={}, headers=H).status_code == 403
+
+
+def test_amostras_de_campo_tinta_previsao_e_confirmacao(plataforma):
+    """Campo: entra como amostra (com a tinta), é prevista quando há modelo e só vai para o treino confirmada."""
+    entrar(plataforma)
+    campo, _ = arquivos_coleta(plataforma.tmp, 1, seed=5)
+    r = plataforma.post("/api/coletas", files=campo, headers=H,
+                        data={"amostras": "true", "tinta": "Tinta nova", "descricao": "Fábrica X, bancada 2"})
+    assert r.status_code == 201, r.text
+    col = r.json()
+    assert col["n_amostra"] == 4 and col["n_branco"] == col["n_rna"] == 0 and col["tinta"] == "Tinta nova"
+    assert col["importacao"]["previstas"] is None                                    # ainda sem modelo
+    assert all(e["tipo"] == "amostra" and e["tinta"] == "Tinta nova" and e["previsao"] is None
+               for e in col["ensaios"])
+    assert plataforma.post(f"/api/coletas/{col['id']}/prever", headers=H).status_code == 503
+    painel = plataforma.get("/api/painel").json()
+    assert painel["amostras"] == 4 and painel["por_concentracao"] == []
+    assert plataforma.get("/api/graficos").json()["curvas"] == []
+    # com um modelo treinado (só com branco/RNA), as amostras são previstas
+    files, caminhos = arquivos_coleta(plataforma.tmp, 8)
+    assert plataforma.post("/api/coletas", files=files, data={"caminhos": caminhos}, headers=H).status_code == 201
+    t = esperar(plataforma, plataforma.post("/api/treinos", json={"algoritmos": ["log_reg"], "variantes": ["pico"],
+                                                                  "ativar": True}, headers=H).json()["id"])
+    assert t["estado"] == "concluido", t
+    assert plataforma.get(f"/api/modelos/{t['modelo']}").json()["dados"]["n_ensaios"] == 32   # amostras fora
+    r = plataforma.post(f"/api/coletas/{col['id']}/prever", headers=H).json()
+    assert r["previstas"] == 4 and all(e["previsao"] for e in r["ensaios"])
+    # confirmação pelo laboratório: a amostra vira RNA (com concentração) ou branco
+    eid = r["ensaios"][0]["id"]
+    assert plataforma.patch(f"/api/ensaios/{eid}", json={"tipo": "rna"}, headers=H).status_code == 400
+    d = plataforma.patch(f"/api/ensaios/{eid}", json={"tipo": "rna", "concentracao": 5.0}, headers=H).json()
+    assert d["tipo"] == "rna" and d["concentracao"] == 5.0 and d["tinta"] == "Tinta nova" and d["previsao"]
+    d = plataforma.patch(f"/api/ensaios/{eid}", json={"tipo": "amostra"}, headers=H).json()
+    assert d["tipo"] == "amostra" and d["concentracao"] == 0 and d["branco_id"] is None
+
+
+def test_nome_do_arquivo_mantem_a_virgula_da_concentracao(plataforma):
+    """O padrão da equipe usa vírgula (dpv-RNA-0,1-E1): o upload não pode trocá-la, senão o nome deixa de valer."""
+    from api.arquivos import nome_seguro
+    from fiep.genossensor import ler_nome
+    assert nome_seguro("dpv-RNA-0,1-E1.nox") == "dpv-RNA-0,1-E1.nox"
+    assert ler_nome(nome_seguro("dpv-RNA-0,1-E1.nox"))["concentracao"] == 0.1
+    assert nome_seguro("../a;b|c,d.nox") == "_a_b_c,d.nox"
+    entrar(plataforma)
+    import numpy as np
+
+    from .conftest import curva, escrever_nox
+    rng = np.random.default_rng(2)
+    pasta = plataforma.tmp / "sem_conc_no_procedimento"
+    escrever_nox(pasta / "dpv-branco-E1.nox", "DPV SPCE Oligo 4N", *curva(rng, False))
+    escrever_nox(pasta / "dpv-RNA-0,1-E1.nox", "DPV SPCE Oligo 4N", *curva(rng, True, .1))
+    files = [("arquivos", (p.name, p.read_bytes(), "application/octet-stream")) for p in sorted(pasta.iterdir())]
+    r = plataforma.post("/api/coletas", files=files, headers=H)
+    assert r.status_code == 201, r.text
+    rna = [e for e in r.json()["ensaios"] if e["tipo"] == "rna"]
+    assert len(rna) == 1 and rna[0]["concentracao"] == 0.1 and rna[0]["arquivo"] == "dpv-RNA-0,1-E1.nox"
+
+
+def test_treino_com_janela_e_aumento_pela_plataforma(plataforma):
+    entrar(plataforma)
+    files, caminhos = arquivos_coleta(plataforma.tmp, 8)
+    assert plataforma.post("/api/coletas", files=files, data={"caminhos": caminhos}, headers=H).status_code == 201
+    assert any(v["id"] == "janela" for v in plataforma.get("/api/catalogo").json()["variantes"])
+    t = esperar(plataforma, plataforma.post("/api/treinos", json={"algoritmos": ["log_reg"], "variantes": ["janela"],
+                                                                  "aumento": True}, headers=H).json()["id"])
+    assert t["estado"] == "concluido", t
+    c = plataforma.get(f"/api/modelos/{t['modelo']}").json()
+    assert c["representacao"] == "janela" and c["aumento"]

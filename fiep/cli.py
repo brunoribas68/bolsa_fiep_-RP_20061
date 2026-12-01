@@ -19,6 +19,7 @@ MODELOS_AJUDA = "pasta dos modelos (padrão: modelos)"
 # ----------------------------------------------------------------------------- dados e modelo
 def _rna(a):
     import json
+
     from . import db, genossensor as g, modelagem as m
     if a.acao == "pastas":
         if not a.entrada:
@@ -53,9 +54,20 @@ def _rna(a):
         if not a.entrada:
             raise ValueError("informe --entrada (pasta com os .nox)")
         r = g.importar(con, a.entrada, empresa=a.empresa, elemento=a.elemento, eletrodo=a.eletrodo,
-                       bacteria=a.bacteria)
+                       bacteria=a.bacteria, amostras=a.amostras, tinta=a.tinta)
         print(f"{r['lidos']} arquivo(s) lido(s): {r['gravados']} gravado(s), {r['ja_no_banco']} já estavam no banco, "
               f"{r['nao_gravados']} não gravado(s). {r['ligados_ao_branco']} RNA ligado(s) ao branco do eletrodo.")
+        if a.amostras and r["gravados"]:
+            from sqlalchemy import select
+
+            from .orm import Ensaio
+            try:
+                pacote = m.carregar(a.modelos)
+            except FileNotFoundError:
+                print("Amostras gravadas sem previsão (ainda não há modelo em uso).")
+            else:
+                ens = con.scalars(select(Ensaio).where(Ensaio.coleta_id == r["coleta_id"], Ensaio.tipo == "amostra"))
+                print(f"{m.prever_ensaios(con, pacote, list(ens))} amostra(s) prevista(s) com o modelo {pacote['cartao']['id']}.")
         for x in r["avisos"]:
             print("  aviso:", x)
         print()
@@ -87,7 +99,7 @@ def _rna(a):
         if a.verbose:
             print(f"  {frac:5.0%}  {etapa}")
     pacote = m.treinar(g.tabela(con, incluir_curvas=True), algoritmos=a.algoritmos, variantes=a.representacoes,
-                       seed=a.seed, rapido=a.rapido, progresso=andamento)
+                       seed=a.seed, rapido=a.rapido, progresso=andamento, aumento=a.aumento)
     destino = m.salvar(pacote, a.modelos, ativar=not a.sem_ativar, s=con)
     c = pacote["cartao"]
     print(_resumo_cartao(c))
@@ -385,9 +397,11 @@ def construir_parser() -> argparse.ArgumentParser:
             "  importar  lê os .nox DPV de --entrada: do nome do arquivo (dpv-branco-E1, dpv-RNA-0,1-E1) tira o tipo,\n"
             "            a concentração (ng/mL) e o eletrodo; do procedimento do NOVA, o elemento de captura. Mede o\n"
             "            pico e liga cada RNA ao branco do mesmo eletrodo. Arquivo na pasta errada, de outra etapa\n"
-            "            (bare, tratado...) ou sem eletrodo não é gravado. Correções: ensaios.csv na pasta\n"
+            "            (bare, tratado...) ou sem eletrodo não é gravado. Correções: ensaios.csv na pasta.\n"
+            "            --amostras: coleta de campo, sem resultado; tudo entra como amostra (fora do treino)\n"
+            "            e é previsto com o modelo em uso. Para treinar com ela, confirme branco/RNA na plataforma\n"
             "  tabela    mostra a base (pico, queda em relação ao branco, calibração); --saida base.xlsx/.csv salva\n"
-            "  treinar   compara 6 representações da curva x 15 algoritmos (validação por eletrodo), mede o melhor\n"
+            "  treinar   compara 7 representações da curva x 15 algoritmos (validação por eletrodo), mede o melhor\n"
             "            no teste (se houver eletrodos suficientes) e o registra como modelo em uso\n"
             "  prever    classifica os .nox de --entrada (arquivo ou pasta) com o modelo em uso\n"
             "Dicionário de dados: docs/DICIONARIO_DADOS.md")
@@ -398,12 +412,16 @@ def construir_parser() -> argparse.ArgumentParser:
     p.add_argument("--elemento", help="importar: elemento de captura de quem não tiver no procedimento")
     p.add_argument("--eletrodo", help="importar: ID do eletrodo de quem não tiver E1, E2.. no nome")
     p.add_argument("--bacteria", help="importar: bactéria de origem do RNA (ex.: E. coli)")
+    p.add_argument("--amostras", action="store_true", help="importar: amostras de campo, sem resultado conhecido")
+    p.add_argument("--tinta", help="importar: tinta/lote dos eletrodos (opcional)")
     p.add_argument("--algoritmos", nargs="+", choices=list(INFO_CLASSIFICADORES), metavar="ALG",
                    help="treinar: só estes algoritmos (padrão: os 15; lista em fiep modelos catalogo)")
     p.add_argument("--representacoes", nargs="+", choices=list(VARIANTES),
                    help="treinar: só estas representações da curva (padrão: todas)")
     p.add_argument("--seed", type=int, default=42, help="treinar: semente dos sorteios (padrão: 42)")
     p.add_argument("--rapido", action="store_true", help="treinar: só 3 algoritmos (teste rápido)")
+    p.add_argument("--aumento", action="store_true",
+                   help="treinar: aumento de dados por mistura de curvas da mesma classe, só no treino")
     p.add_argument("--sem-ativar", action="store_true", help="treinar: registra sem trocar o modelo em uso")
     p.add_argument("--modelos", default="modelos", help=MODELOS_AJUDA)
     p.add_argument("--id", help="prever: usar este modelo em vez do que está em uso")

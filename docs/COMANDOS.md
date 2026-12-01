@@ -17,9 +17,10 @@ Gerado por `fiep docs` a partir da ajuda dos comandos — não edite à mão. Se
 
 ```
 uso: fiep rna [-h] [--entrada ENTRADA] [--db DB] [--empresa EMPRESA] [--elemento ELEMENTO]
-                [--eletrodo ELETRODO] [--bacteria BACTERIA] [--algoritmos ALG [ALG ...]]
-                [--representacoes {curva,forma,derivada,base_vales,base_als,pico} [{curva,forma,derivada,base_vales,base_als,pico} ...]]
-                [--seed SEED] [--rapido] [--sem-ativar] [--modelos MODELOS] [--id ID] [--salvar]
+                [--eletrodo ELETRODO] [--bacteria BACTERIA] [--amostras] [--tinta TINTA]
+                [--algoritmos ALG [ALG ...]]
+                [--representacoes {curva,forma,derivada,base_vales,base_als,janela,pico} [{curva,forma,derivada,base_vales,base_als,janela,pico} ...]]
+                [--seed SEED] [--rapido] [--aumento] [--sem-ativar] [--modelos MODELOS] [--id ID] [--salvar]
                 [--saida SAIDA]
                 {pastas,importar,tabela,treinar,prever}
 
@@ -28,9 +29,11 @@ Ações:
   importar  lê os .nox DPV de --entrada: do nome do arquivo (dpv-branco-E1, dpv-RNA-0,1-E1) tira o tipo,
             a concentração (ng/mL) e o eletrodo; do procedimento do NOVA, o elemento de captura. Mede o
             pico e liga cada RNA ao branco do mesmo eletrodo. Arquivo na pasta errada, de outra etapa
-            (bare, tratado...) ou sem eletrodo não é gravado. Correções: ensaios.csv na pasta
+            (bare, tratado...) ou sem eletrodo não é gravado. Correções: ensaios.csv na pasta.
+            --amostras: coleta de campo, sem resultado; tudo entra como amostra (fora do treino)
+            e é previsto com o modelo em uso. Para treinar com ela, confirme branco/RNA na plataforma
   tabela    mostra a base (pico, queda em relação ao branco, calibração); --saida base.xlsx/.csv salva
-  treinar   compara 6 representações da curva x 15 algoritmos (validação por eletrodo), mede o melhor
+  treinar   compara 7 representações da curva x 15 algoritmos (validação por eletrodo), mede o melhor
             no teste (se houver eletrodos suficientes) e o registra como modelo em uso
   prever    classifica os .nox de --entrada (arquivo ou pasta) com o modelo em uso
 Dicionário de dados: docs/DICIONARIO_DADOS.md
@@ -48,11 +51,15 @@ opções:
   --elemento ELEMENTO             importar: elemento de captura de quem não tiver no procedimento
   --eletrodo ELETRODO             importar: ID do eletrodo de quem não tiver E1, E2.. no nome
   --bacteria BACTERIA             importar: bactéria de origem do RNA (ex.: E. coli)
+  --amostras                      importar: amostras de campo, sem resultado conhecido
+  --tinta TINTA                   importar: tinta/lote dos eletrodos (opcional)
   --algoritmos ALG [ALG ...]      treinar: só estes algoritmos (padrão: os 15; lista em fiep modelos catalogo)
-  --representacoes {curva,forma,derivada,base_vales,base_als,pico} [{curva,forma,derivada,base_vales,base_als,pico} ...]
+  --representacoes {curva,forma,derivada,base_vales,base_als,janela,pico} [{curva,forma,derivada,base_vales,base_als,janela,pico} ...]
                                   treinar: só estas representações da curva (padrão: todas)
   --seed SEED                     treinar: semente dos sorteios (padrão: 42)
   --rapido                        treinar: só 3 algoritmos (teste rápido)
+  --aumento                       treinar: aumento de dados por mistura de curvas da mesma classe, só no
+                                  treino
   --sem-ativar                    treinar: registra sem trocar o modelo em uso
   --modelos MODELOS               pasta dos modelos (padrão: modelos)
   --id ID                         prever: usar este modelo em vez do que está em uso

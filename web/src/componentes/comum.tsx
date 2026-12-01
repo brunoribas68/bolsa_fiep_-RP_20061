@@ -61,6 +61,7 @@ export function ChipResultado({ r, size = "small" }: { r: string | null | undefi
 
 /** Branco (não contaminado) ou RNA com a concentração (contaminado). */
 export function ChipTipo({ tipo, conc }: { tipo: string | null | undefined; conc?: number | null }) {
+  if (tipo === "amostra") return <Chip size="small" variant="outlined" color="info" label="Amostra de campo" sx={{ height: 22 }} />;
   if (tipo !== "branco" && tipo !== "rna") return <Typography color="text.secondary">—</Typography>;
   return tipo === "branco"
     ? <Chip size="small" variant="outlined" label="Branco" sx={{ height: 22 }} />
