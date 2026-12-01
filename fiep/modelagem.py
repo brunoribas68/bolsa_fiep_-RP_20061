@@ -10,6 +10,8 @@ Treino (`fiep rna treinar`, ou o botão da tela Modelos):
 3. Validação cruzada por eletrodo no restante: cada representação da curva × cada um dos 15 algoritmos.
    Vence a maior acurácia balanceada (empate: o mais simples, na ordem do catálogo).
 4. O vencedor é retreinado no restante e medido uma vez no teste.
+   Com `aumento=True`, o treino de cada parte (e o retreino final) ganha curvas sintéticas por mistura de
+   pares da mesma classe; as curvas avaliadas nunca entram na mistura.
 5. Registro em `modelos/<id>/` e no banco; vira o modelo em uso, salvo `ativar=False`.
 
 Previsão: lê o .nox, confere se a faixa de potencial cobre a do modelo, aplica a mesma representação e
@@ -36,6 +38,7 @@ MIN_POR_CLASSE = 3             # medições de branco e de RNA para treinar
 MIN_ELETRODOS_TESTE = 8        # eletrodos para separar um teste independente
 BA_CONFIAVEL = 0.7             # abaixo disso a previsão sai INCONCLUSIVO
 TOLERANCIA_V = 0.02            # quanto a faixa de uma curva nova pode ficar aquém da do modelo
+JANELA_FRACAO = 0.4            # largura da janela em torno do pico, em fração da faixa comum de potencial
 PASTA_MODELOS = "modelos"
 
 INFO_VARIANTES = {
@@ -56,6 +59,10 @@ INFO_VARIANTES = {
                      o_que="A curva inteira menos uma base suave que passa por baixo do sinal (mínimos quadrados "
                            "assimétricos, Eilers e Boelens 2005). Acompanha bases curvas, como a subida da dupla "
                            "camada nas pontas."),
+    "janela": dict(nome="Janela em torno do pico",
+                   o_que=f"A corrente em {N_PONTOS} potenciais só numa janela ({JANELA_FRACAO:.0%} da faixa) centrada "
+                         "no pico típico das curvas de treino. Corta as pontas da curva, onde há mais ruído e "
+                         "subida da dupla camada (Yeke et al. 2026)."),
     "pico": dict(nome="Medidas do pico",
                  o_que="Seis números: potencial e corrente do pico, corrente da base, altura acima da base, "
                        "largura a meia altura e área. Simples e fácil de explicar; perde o resto da curva."),
@@ -74,6 +81,15 @@ def grade_comum(curvas: list[tuple[np.ndarray, np.ndarray]]) -> np.ndarray:
     if hi - lo < 0.1:
         raise ValueError(f"as curvas não têm uma faixa de potencial em comum (sobra {max(hi - lo, 0):.3f} V); "
                          "confira se são todas da mesma técnica e do mesmo procedimento")
+    return np.linspace(lo, hi, N_PONTOS)
+
+
+def grade_janela(curvas: list[tuple], grade: np.ndarray) -> np.ndarray:
+    """Grade da representação 'janela': JANELA_FRACAO da faixa, centrada na mediana dos picos das curvas."""
+    picos = [medir_pico(e, i)["e_pico_v"] for e, i in curvas]
+    centro = float(np.nanmedian([p for p in picos if p is not None]))
+    meia = JANELA_FRACAO * (grade[-1] - grade[0]) / 2
+    lo, hi = max(grade[0], centro - meia), min(grade[-1], centro + meia)
     return np.linspace(lo, hi, N_PONTOS)
 
 
@@ -99,7 +115,7 @@ def representar(curvas: list[tuple], variante: str, grade: np.ndarray) -> pd.Dat
         Y = savgol_filter(Y, 11, 3, deriv=1, axis=1)
     elif variante in ("base_vales", "base_als"):
         Y = np.vstack([y - linha_base(grade, y, variante.split("_")[1]) for y in Y])
-    elif variante != "curva":
+    elif variante not in ("curva", "janela"):          # janela: a curva na grade da janela (ver grade_janela)
         raise ValueError(f"representação desconhecida: {variante}")
     return pd.DataFrame(Y, columns=[f"{variante}_{e:+.3f}V" for e in grade])
 
@@ -122,17 +138,41 @@ def _proba(modelo, X) -> np.ndarray:
     return modelo.predict_proba(X)[:, list(modelo.classes_).index(1)]
 
 
-def _fora_da_dobra(modelo, X, y, dobras) -> np.ndarray:
-    """Probabilidade de cada medição prevista por um modelo que não a viu."""
+def misturar(X: pd.DataFrame, y: np.ndarray, seed: int) -> tuple[pd.DataFrame, np.ndarray]:
+    """Aumento de dados: para cada classe, tantas linhas sintéticas quanto as reais, cada uma (1−α)·x₁ + α·x₂
+    de duas medições sorteadas da mesma classe, α entre 0 e 1 (Yeke et al. 2026). Usar só no treino."""
+    rng = np.random.default_rng(seed)
+    Xs, ys = [X], [y]
+    for c in (0, 1):
+        idx = np.flatnonzero(y == c)
+        if len(idx) < 2:
+            continue
+        a, b, alfa = rng.choice(idx, len(idx)), rng.choice(idx, len(idx)), rng.uniform(0, 1, (len(idx), 1))
+        Xs.append(pd.DataFrame((1 - alfa) * X.iloc[a].to_numpy() + alfa * X.iloc[b].to_numpy(), columns=X.columns))
+        ys.append(np.full(len(idx), c))
+    return pd.concat(Xs, ignore_index=True), np.concatenate(ys)
+
+
+def _ajustar(modelo, X, y, aumento: bool, seed: int):
     from sklearn.base import clone
+    if aumento:
+        X, y = misturar(X, y, seed)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return clone(modelo).fit(X, y)
+
+
+def _fora_da_dobra(modelo, X, y, dobras, aumento: bool = False, seed: int = 42) -> np.ndarray:
+    """Probabilidade de cada medição prevista por um modelo que não a viu (o aumento só toca o treino)."""
     p = np.full(len(y), np.nan)
     for tr, te in dobras:
         if len(set(y[tr])) < 2:                       # dobra de treino com uma classe só
             p[te] = float(y[tr][0])
             continue
+        modelo_dobra = _ajustar(modelo, X.iloc[tr], y[tr], aumento, seed)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            p[te] = _proba(clone(modelo).fit(X.iloc[tr], y[tr]), X.iloc[te])
+            p[te] = _proba(modelo_dobra, X.iloc[te])
     return p
 
 
@@ -173,11 +213,11 @@ def _dobras(y, grupos, seed) -> tuple[list, str]:
 
 # ----------------------------------------------------------------------------- treino
 def treinar(df: pd.DataFrame, algoritmos: list[str] | None = None, variantes: list[str] | None = None,
-            seed: int = 42, rapido: bool = False, progresso=None) -> dict:
+            seed: int = 42, rapido: bool = False, progresso=None, aumento: bool = False) -> dict:
     """Compara representações × algoritmos e devolve o pacote do melhor (ainda não salvo; ver `salvar`).
 
-    `df`: `genossensor.tabela(s, incluir_curvas=True)`. Erro (ValueError) se faltarem dados."""
-    from sklearn.base import clone
+    `df`: `genossensor.tabela(s, incluir_curvas=True)`. `aumento`: mistura de curvas no treino (ver `misturar`).
+    Erro (ValueError) se faltarem dados."""
     if df.empty:
         raise ValueError("a base está vazia: importe os .nox de branco e de RNA primeiro (fiep rna importar)")
     d = dados_de_treino(df)
@@ -195,6 +235,7 @@ def treinar(df: pd.DataFrame, algoritmos: list[str] | None = None, variantes: li
     tr, te, aviso_teste = _dividir(y, grupos, seed)
     curvas = list(zip(d["potential_v"], d["current_ua"]))
     grade = grade_comum([curvas[k] for k in tr])
+    grades = {v: (grade_janela([curvas[k] for k in tr], grade) if v == "janela" else grade) for v in variantes}
     dobras, validacao = _dobras(y[tr], grupos[tr], seed)
 
     pares = [(v, a) for v in variantes for a in algoritmos if a not in SO_PICO or v == "pico"]
@@ -203,11 +244,11 @@ def treinar(df: pd.DataFrame, algoritmos: list[str] | None = None, variantes: li
     linhas, X, v_atual = [], None, None
     for feitos, (v, a) in enumerate(pares):
         if v != v_atual:
-            X, v_atual = representar(curvas, v, grade), v
+            X, v_atual = representar(curvas, v, grades[v]), v
         if progresso:
             progresso(f"{INFO_VARIANTES[v]['nome']} · {nome_classificador(a)}", feitos / len(pares))
         try:
-            p = _fora_da_dobra(cat[a], X.iloc[tr], y[tr], dobras)
+            p = _fora_da_dobra(cat[a], X.iloc[tr], y[tr], dobras, aumento, seed)
             m = metricas(y[tr], p)
             linhas.append({"representacao": v, "algoritmo": a, **{k: m[k] for k in (
                 "balanced_accuracy", "roc_auc", "sensibilidade", "especificidade")}, "erro": None})
@@ -229,10 +270,9 @@ def treinar(df: pd.DataFrame, algoritmos: list[str] | None = None, variantes: li
     v, a = melhor["representacao"], melhor["algoritmo"]
     if progresso:
         progresso("retreinando o escolhido", 0.97)
+    grade = grades[v]                                  # a janela tem a sua própria grade
     X = representar(curvas, v, grade)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        estimador = clone(cat[a]).fit(X.iloc[tr], y[tr])
+    estimador = _ajustar(cat[a], X.iloc[tr], y[tr], aumento, seed)
     m_cv = {k: (None if pd.isna(melhor[k]) else float(melhor[k]))
             for k in ("balanced_accuracy", "roc_auc", "sensibilidade", "especificidade")}
     m_teste = metricas(y[te], _proba(estimador, X.iloc[te])) if len(te) else None
@@ -248,7 +288,8 @@ def treinar(df: pd.DataFrame, algoritmos: list[str] | None = None, variantes: li
                   "n_eletrodos": int(len(set(grupos))), "n_treino": int(len(tr)), "n_teste": int(len(te)),
                   "eletrodos_teste": sorted(set(grupos[te])),
                   "concentracoes_ng_ml": sorted(float(c) for c in d.loc[d["tipo"] == "rna", "concentracao"].unique())},
-        "validacao": validacao, "metricas_cv": m_cv, "metricas_teste": m_teste,
+        "validacao": validacao, "aumento": "mistura de curvas da mesma classe" if aumento else None,
+        "metricas_cv": m_cv, "metricas_teste": m_teste,
         "referencia": "teste" if m_teste else "validação cruzada",
         "ab_referencia": ref["balanced_accuracy"],
         "confiavel": bool(ref["balanced_accuracy"] is not None and ref["balanced_accuracy"] >= BA_CONFIAVEL),

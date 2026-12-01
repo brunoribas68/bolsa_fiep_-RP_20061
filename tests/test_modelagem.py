@@ -119,3 +119,47 @@ def test_modelo_de_versao_antiga_e_ignorado(tmp_path):
         m.ativar_modelo(antigo.name, tmp_path)
     with pytest.raises(FileNotFoundError, match="nenhum modelo em uso"):
         m.carregar(tmp_path)
+
+
+def test_janela_fica_em_torno_do_pico_e_o_modelo_preve(tmp_path, nox_sintetico):
+    """Janela: grade mais estreita, centrada no pico típico; o modelo salvo leva a grade dela e prevê."""
+    rng = np.random.default_rng(1)
+    curvas = [curva(rng, False), curva(rng, True, 5)]
+    grade = m.grade_comum(curvas)
+    gj = m.grade_janela(curvas, grade)
+    picos = [m.medir_pico(e, i)["e_pico_v"] for e, i in curvas]
+    assert grade[0] <= gj[0] < min(picos) <= max(picos) < gj[-1] <= grade[-1] and len(gj) == m.N_PONTOS
+    assert np.isclose(gj[-1] - gj[0], m.JANELA_FRACAO * (grade[-1] - grade[0]), atol=1e-9)
+    s, df = _base(tmp_path, n_eletrodos=8)
+    p = m.treinar(df, algoritmos=["log_reg"], variantes=["janela"])
+    assert p["representacao"] == "janela" and p["cartao"]["grade"]["fim_v"] - p["cartao"]["grade"]["inicio_v"] < 0.5
+    e, i = curva(rng, True, 50)
+    assert m.prever_curva(p, e, i)["prob_contaminado"] is not None
+
+
+def test_mistura_cria_curvas_da_mesma_classe_e_so_no_treino(tmp_path, nox_sintetico):
+    import pandas as pd
+    X = pd.DataFrame({"a": [0., 1., 10., 11., 12.], "b": [0., 2., 20., 21., 22.]})
+    y = np.array([0, 0, 1, 1, 1])
+    X2, y2 = m.misturar(X, y, seed=0)
+    assert len(X2) == 10 and (np.bincount(y2) == [4, 6]).all()
+    sint = X2.iloc[5:].to_numpy()
+    for linha, c in zip(sint, y2[5:]):               # cada sintética fica entre as reais da própria classe
+        reais = X.to_numpy()[y == c]
+        assert (reais.min(axis=0) - 1e-9 <= linha).all() and (linha <= reais.max(axis=0) + 1e-9).all()
+
+    # as medições avaliadas nunca entram na mistura: um modelo que memoriza o treino erra todas elas
+    class Memoria:
+        classes_ = np.array([0, 1])
+        def get_params(self, deep=False): return {}
+        def set_params(self, **k): return self
+        def fit(self, X, y): self.vistos = {tuple(r) for r in X.round(9).to_numpy()}; return self
+        def predict_proba(self, X):
+            visto = np.array([tuple(r) in self.vistos for r in X.round(9).to_numpy()], float)
+            return np.c_[1 - visto, visto]
+    dobras = [(np.array([0, 2, 3]), np.array([1, 4])), (np.array([1, 4]), np.array([0, 2, 3]))]
+    assert (m._fora_da_dobra(Memoria(), X, y, dobras, aumento=True) == 0).all()
+
+    s, df = _base(tmp_path, n_eletrodos=8)
+    c = m.treinar(df, algoritmos=["log_reg"], variantes=["pico"], aumento=True)["cartao"]
+    assert c["aumento"] and c["dados"]["n_treino"] < 2 * c["dados"]["n_ensaios"]

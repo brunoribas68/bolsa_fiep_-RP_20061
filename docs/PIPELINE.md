@@ -5,7 +5,7 @@
    │  nome do arquivo: tipo, concentração, eletrodo                       │  cada RNA ligado ao branco do eletrodo
    │  procedimento do NOVA: elemento de captura                           ▼
    │  pasta contaminado/ | nao_contaminado/: conferência         modelagem (fiep/modelagem.py)
-   │                                                              6 representações × 15 algoritmos
+   │                                                              7 representações × 15 algoritmos
    │                                                              validação por eletrodo; teste guardado
    ▼                                                                      │
 novo .nox ─► mesma leitura ─► confere a faixa de potencial ─► previsão ◄── modelos/<id>/ (em uso: modelos/ATUAL)
@@ -40,12 +40,17 @@ corrente da base (pico − proeminência), altura (a proeminência), largura a m
 3. **Grade comum**: 100 potenciais na faixa coberta por todas as curvas do treino.
 4. **Representações**: `curva` (a corrente na grade), `forma` (cada curva reescalada entre 0 e 1),
    `derivada` (Savitzky-Golay, janela 11, ordem 3), `base_vales` e `base_als` (a curva menos a linha de
-   base — ver abaixo) e `pico` (as 6 medidas do pico).
+   base — ver abaixo), `janela` (a curva só numa janela de 40 % da faixa, centrada na mediana dos picos
+   das curvas de treino; a grade da janela vai junto com o modelo) e `pico` (as 6 medidas do pico).
 5. **Comparação**: cada representação × cada algoritmo do catálogo (`fiep/catalogo.py`), por validação
    cruzada agrupada por eletrodo (até 5 partes; com menos de 3 eletrodos, por medição, com aviso de que
    é otimista). SISSO só com `pico`. Métrica: acurácia balanceada no limiar 0,5; desempate pela AUC e
    depois pela ordem (representação mais simples, algoritmo mais simples).
 6. **Vencedor**: retreinado em todo o treino e medido uma vez no teste.
+   **Aumento de dados** (opcional: `--aumento`, ou a chave na tela Modelos): o treino de cada parte da
+   validação cruzada, e o retreino final, ganham tantas curvas sintéticas quanto as reais, cada uma
+   (1−α)·x₁ + α·x₂ de duas curvas da mesma classe (Yeke et al. 2026). As curvas avaliadas nunca entram
+   na mistura, e o cartão registra que o modelo foi treinado com aumento.
 7. **Registro**: `modelos/<id>/modelo.joblib` (estimador, representação, grade e cartão) e
    `cartao.json`; linha na tabela `modelos`; `modelos/ATUAL` aponta o modelo em uso.
 
@@ -68,6 +73,18 @@ Em curvas simuladas com a base variando entre eletrodos, a curva sem a base (ALS
 balanceada em ~0,93 enquanto a curva crua caiu para ~0,86 e a forma reescalada para ~0,6; sem variação
 de base, todas ficaram parecidas. Nos 9 arquivos reais de julho/2025, as três maneiras de medir a altura
 (proeminência, vale a vale, ALS) deram a mesma queda em relação ao branco, dentro de poucos pontos.
+
+### Experimento com dados públicos (imunossensor de CD36)
+
+`tools/experimento_cd36.py` roda o pipeline nos dados abertos de Yeke et al. 2026 (SPCE + ferricianeto,
+DPV; o alvo bloqueia a sonda e o pico cai, como no genossensor). Resultados em 01/12/2026:
+
+- branco × qualquer concentração: 0,96–0,98 de acurácia balanceada em quase tudo (tarefa fácil);
+- branco × concentrações baixas (0,005–0,05 ng/mL): o melhor fica em 0,94–0,96 com ou sem janela e
+  aumento (vence `pico` com modelo simples); a **janela** empata com a curva inteira; a **mistura** não
+  muda o melhor, mas sobe a média dos 15 algoritmos (curva 0,79 → 0,86 com 5 grupos), ou seja, deixa os
+  modelos mais fracos menos instáveis. Com 5 brancos, cada um vale 10 pontos de acurácia: as diferenças
+  estão dentro do ruído. As duas opções ficam disponíveis para testar nos dados do genossensor.
 
 ## 4. Previsão
 

@@ -99,7 +99,7 @@ def _rna(a):
         if a.verbose:
             print(f"  {frac:5.0%}  {etapa}")
     pacote = m.treinar(g.tabela(con, incluir_curvas=True), algoritmos=a.algoritmos, variantes=a.representacoes,
-                       seed=a.seed, rapido=a.rapido, progresso=andamento)
+                       seed=a.seed, rapido=a.rapido, progresso=andamento, aumento=a.aumento)
     destino = m.salvar(pacote, a.modelos, ativar=not a.sem_ativar, s=con)
     c = pacote["cartao"]
     print(_resumo_cartao(c))
@@ -401,7 +401,7 @@ def construir_parser() -> argparse.ArgumentParser:
             "            --amostras: coleta de campo, sem resultado; tudo entra como amostra (fora do treino)\n"
             "            e é previsto com o modelo em uso. Para treinar com ela, confirme branco/RNA na plataforma\n"
             "  tabela    mostra a base (pico, queda em relação ao branco, calibração); --saida base.xlsx/.csv salva\n"
-            "  treinar   compara 6 representações da curva x 15 algoritmos (validação por eletrodo), mede o melhor\n"
+            "  treinar   compara 7 representações da curva x 15 algoritmos (validação por eletrodo), mede o melhor\n"
             "            no teste (se houver eletrodos suficientes) e o registra como modelo em uso\n"
             "  prever    classifica os .nox de --entrada (arquivo ou pasta) com o modelo em uso\n"
             "Dicionário de dados: docs/DICIONARIO_DADOS.md")
@@ -420,6 +420,8 @@ def construir_parser() -> argparse.ArgumentParser:
                    help="treinar: só estas representações da curva (padrão: todas)")
     p.add_argument("--seed", type=int, default=42, help="treinar: semente dos sorteios (padrão: 42)")
     p.add_argument("--rapido", action="store_true", help="treinar: só 3 algoritmos (teste rápido)")
+    p.add_argument("--aumento", action="store_true",
+                   help="treinar: aumento de dados por mistura de curvas da mesma classe, só no treino")
     p.add_argument("--sem-ativar", action="store_true", help="treinar: registra sem trocar o modelo em uso")
     p.add_argument("--modelos", default="modelos", help=MODELOS_AJUDA)
     p.add_argument("--id", help="prever: usar este modelo em vez do que está em uso")

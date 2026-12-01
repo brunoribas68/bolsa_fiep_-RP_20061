@@ -63,7 +63,7 @@ export interface Modelo {
   representacao_nome: string; grade: { inicio_v: number; fim_v: number; pontos: number };
   dados: { n_ensaios: number; n_branco: number; n_rna: number; n_eletrodos: number; n_treino: number; n_teste: number;
            eletrodos_teste: string[]; concentracoes_ng_ml: number[] };
-  validacao: string; metricas_cv: Metricas; metricas_teste: Metricas | null; referencia: string;
+  validacao: string; aumento?: string | null; metricas_cv: Metricas; metricas_teste: Metricas | null; referencia: string;
   ab_referencia: number; confiavel: boolean; avisos: string[]; placar: LinhaPlacar[]; em_uso?: boolean; seed: number;
 }
 
@@ -75,7 +75,7 @@ export interface Catalogo { algoritmos: InfoAlgoritmo[]; variantes: InfoVariante
 
 export interface Treino {
   id: string; estado: "na fila" | "rodando" | "concluido" | "erro" | "interrompido"; progresso: number; etapa: string;
-  params: { algoritmos: string[]; variantes: string[]; empresas: number[]; ativar: boolean };
+  params: { algoritmos: string[]; variantes: string[]; empresas: number[]; ativar: boolean; aumento?: boolean };
   usuario: string; criado_em: string; terminado_em?: string; mensagem: string; modelo: string | null;
 }
 

@@ -70,7 +70,8 @@ class Treinos:
             if p.get("empresas"):
                 df = df[df["empresa_id"].isin(p["empresas"])]
             pacote = modelagem.treinar(df, algoritmos=p.get("algoritmos") or None,
-                                       variantes=p.get("variantes") or None, progresso=progresso)
+                                       variantes=p.get("variantes") or None, progresso=progresso,
+                                       aumento=bool(p.get("aumento")))
             modelagem.salvar(pacote, self.modelos, ativar=bool(p.get("ativar")), s=s)
             c = pacote["cartao"]
             d.update(estado="concluido", progresso=1.0, etapa="concluído", modelo=c["id"],

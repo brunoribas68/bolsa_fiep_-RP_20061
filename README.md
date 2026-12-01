@@ -153,7 +153,7 @@ Sem instalar o pacote: `python -m fiep <comando>` na raiz do repositório.
 | `fiep rna pastas` | cria `contaminado/` (só RNA) e `nao_contaminado/` (só branco) | `fiep rna pastas --entrada dados/rna` |
 | `fiep rna importar` | lê os `.nox`, mede o pico e grava na base; liga cada RNA ao branco do mesmo eletrodo | `fiep rna importar --entrada dados/rna [--empresa "SENAI"] [--elemento "Oligo 4N"] [--eletrodo E1] [--bacteria "E. coli"]` |
 | `fiep rna tabela` | mostra a base com a queda do pico em relação ao branco e a calibração; avisa RNA acima do branco | `fiep rna tabela [--saida base.xlsx\|base.csv]` |
-| `fiep rna treinar` | compara 6 representações da curva × 15 algoritmos (validação por eletrodo), mede o melhor no teste e o registra como modelo em uso | `fiep rna treinar [--algoritmos log_reg lda] [--representacoes curva pico] [--seed 42] [--rapido] [--sem-ativar] [--saida cartao.json]` |
+| `fiep rna treinar` | compara 7 representações da curva × 15 algoritmos (validação por eletrodo), mede o melhor no teste e o registra como modelo em uso; `--aumento` mistura curvas da mesma classe no treino | `fiep rna treinar [--algoritmos log_reg lda] [--representacoes curva janela pico] [--aumento] [--seed 42] [--rapido] [--sem-ativar] [--saida cartao.json]` |
 | `fiep rna prever` | classifica `.nox` novos com o modelo em uso | `fiep rna prever --entrada pasta/ [--id <modelo>] [--salvar]` |
 | `fiep modelos listar` | modelos treinados, com a acurácia balanceada de referência (`*` = em uso) | `fiep modelos listar` |
 | `fiep modelos mostrar` | dados, validação e a comparação completa de um modelo | `fiep modelos mostrar --id <id>` |
@@ -317,6 +317,7 @@ web/                    frontend React + Material UI (Vite + TypeScript)
 notebook/               entrega 1
 artigo/                 entrega 3
 tools/nox2excel.py      conversor avulso .nox -> Excel/CSV (e .exe para quem não tem Python)
+tools/experimento_cd36.py  o pipeline nos dados públicos do imunossensor de CD36 (janela e aumento de dados)
 deploy/                 servidor: Docker Compose + Caddy (HTTPS), instalar, backup, restaurar, atualizar
 docs/                   COMANDOS (todas as opções), PIPELINE, BANCO, PLATAFORMA, DICIONARIO_DADOS, DEPLOY
 tests/                  testes automáticos

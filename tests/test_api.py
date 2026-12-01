@@ -165,7 +165,7 @@ def test_treino_pela_plataforma_previsao_e_graficos(plataforma):
     assert len(g["curvas"]) == 48 and len(g["curvas"][0]["e"]) == 179 and len(g["pontos"]) == 48
     cat = plataforma.get("/api/catalogo").json()
     assert {"log_reg", "mlp", "sisso"} <= {a["id"] for a in cat["algoritmos"]}
-    assert {v["id"] for v in cat["variantes"]} == {"curva", "forma", "derivada", "base_vales", "base_als", "pico"}
+    assert {v["id"] for v in cat["variantes"]} == {"curva", "forma", "derivada", "base_vales", "base_als", "janela", "pico"}
     r = plataforma.post("/api/treinos", json={"algoritmos": ["log_reg", "lda"], "variantes": ["curva"],
                                               "ativar": True}, headers=H)
     assert r.status_code == 202
@@ -242,3 +242,15 @@ def test_nome_do_arquivo_mantem_a_virgula_da_concentracao(plataforma):
     assert r.status_code == 201, r.text
     rna = [e for e in r.json()["ensaios"] if e["tipo"] == "rna"]
     assert len(rna) == 1 and rna[0]["concentracao"] == 0.1 and rna[0]["arquivo"] == "dpv-RNA-0,1-E1.nox"
+
+
+def test_treino_com_janela_e_aumento_pela_plataforma(plataforma):
+    entrar(plataforma)
+    files, caminhos = arquivos_coleta(plataforma.tmp, 8)
+    assert plataforma.post("/api/coletas", files=files, data={"caminhos": caminhos}, headers=H).status_code == 201
+    assert any(v["id"] == "janela" for v in plataforma.get("/api/catalogo").json()["variantes"])
+    t = esperar(plataforma, plataforma.post("/api/treinos", json={"algoritmos": ["log_reg"], "variantes": ["janela"],
+                                                                  "aumento": True}, headers=H).json()["id"])
+    assert t["estado"] == "concluido", t
+    c = plataforma.get(f"/api/modelos/{t['modelo']}").json()
+    assert c["representacao"] == "janela" and c["aumento"]
